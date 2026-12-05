@@ -1,7 +1,6 @@
 name: Android performance APK
 
 on:
-  workflow_dispatch:
   push:
     branches: [android-performance]
 
