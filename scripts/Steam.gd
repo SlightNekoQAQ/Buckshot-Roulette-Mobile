@@ -2,15 +2,17 @@ extends Node
 
 var appid: int = 2835570
 
-func _ready():
+func _ready() -> void:
+	if not Engine.has_singleton("Steam"):
+		set_process(false)
+		print("Skipping Steam callbacks (Steam is not available on this platform).")
+		return
 	process_priority = 1000
 	set_process_internal(true)
 	_initialize_steam()
 
 func _process(_delta: float) -> void:
-	if Engine.has_singleton("Steam"):
-		var steam = Engine.get_singleton("Steam")
-		steam.run_callbacks()
+	Engine.get_singleton("Steam").run_callbacks()
 
 func _initialize_steam() -> void:
 	if not Engine.has_singleton("Steam"):

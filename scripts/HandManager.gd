@@ -45,7 +45,10 @@ var orig_rot
 var activeHandParent
 var activeItemToGrab
 
-func _process(delta):
+func _ready() -> void:
+	set_process(false)
+
+func _process(_delta: float) -> void:
 	LerpHandMovement()
 
 var stealing = false
@@ -124,6 +127,7 @@ func PickupItemFromTable(itemName : String):
 	animator_hands.play(animationName)
 	var length = animator_hands.get_animation(animationName).get_length()
 	moving = false
+	set_process(false)
 	await get_tree().create_timer(length, false).timeout
 	stealing = false
 	pass
@@ -189,6 +193,7 @@ func BeginHandLerp(whichHand : String, gridIndex : int, whichSide : String):
 	else: lerping_L = true
 	elapsed = 0
 	moving = true
+	set_process(true)
 
 func ReturnHand():
 	pos_current = activeHandParent.transform.origin
@@ -197,6 +202,7 @@ func ReturnHand():
 	rot_next = orig_rot
 	elapsed = 0
 	moving = true
+	set_process(true)
 
 func HandFailsafe():
 	handParent_L.transform.origin = parentOriginal_posL
@@ -206,6 +212,16 @@ func HandFailsafe():
 
 func LerpHandMovement():
 	if (moving):
+		if lerpDuration <= 0.0:
+			if lerping_L:
+				handParent_L.transform.origin = pos_next
+				handParent_L.rotation_degrees = rot_next
+			if lerping_R:
+				handParent_R.transform.origin = pos_next
+				handParent_R.rotation_degrees = rot_next
+			moving = false
+			set_process(false)
+			return
 		elapsed += get_process_delta_time()
 		var c = clampf(elapsed / lerpDuration, 0.0, 1.0)
 		c = ease(c, 0.2)
@@ -219,7 +235,9 @@ func LerpHandMovement():
 			var rot = lerp(rot_current, rot_next, c)
 			handParent_R.transform.origin = pos
 			handParent_R.rotation_degrees = rot
-		pass
+		if c >= 1.0:
+			moving = false
+			set_process(false)
 
 
 

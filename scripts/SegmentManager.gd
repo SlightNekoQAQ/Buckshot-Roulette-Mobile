@@ -5,10 +5,13 @@ class_name SegmentManager extends Node
 @export var camera : CameraManager
 @export var mat : StandardMaterial3D
 var dur = 2
-var elapsed = 0
+var elapsed = 0.0
 var moving = false
 
-func _process(delta):
+func _ready() -> void:
+	set_process(false)
+
+func _process(_delta: float) -> void:
 	LerpSegment()
 
 func GrowBarrel():
@@ -26,15 +29,25 @@ func GrowBarrel():
 
 func HideSegment():
 	moving = false
+	set_process(false)
 	mat.albedo_color = Color(1, 1, 1, 0)
 
 func ShowSegment():
-	elapsed = 0
+	if dur <= 0.0:
+		mat.albedo_color = Color(1, 1, 1, 1)
+		moving = false
+		set_process(false)
+		return
+	elapsed = 0.0
 	moving = true
+	set_process(true)
 
 func LerpSegment():
 	if (moving):
 		elapsed += get_process_delta_time()
 		var c = clampf(elapsed / dur, 0.0, 1.0)
-		var alpha = lerp(0, 1, c)
+		var alpha = lerpf(0.0, 1.0, c)
 		mat.albedo_color = Color(1, 1, 1, alpha)
+		if c >= 1.0:
+			moving = false
+			set_process(false)

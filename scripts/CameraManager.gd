@@ -15,63 +15,65 @@ var elapsed = 0
 var currentPos : Vector3
 var currentRot : Vector3
 var currentFov : float
-var activeIndex
+var activeIndex: int = -1
 var activeSocket : String
 var pos_previous : Vector3
 var rot_previous : Vector3
 @export var anim_test : AnimationPlayer
 
-func _ready():
-	pass
+func _ready() -> void:
+	set_process(false)
 
-
-func _process(delta):
-	LerpMovement()
-	pass
+func _process(delta: float) -> void:
+	LerpMovement(delta)
 
 func CutOutBackground():
 	animator_background.play("cut out")
 func FadeInBackground():
 	animator_background.play("fade in")
 
-func BeginLerp(lerpName : String):
-	#SavePrevious()
-	#speaker_pan.play()
+func BeginLerp(lerpName: String) -> void:
 	PanSound()
 	activeSocket = lerpName
-	for i in range(socketArray.size()):
-		if (lerpName == socketArray[i].socketName):
-			activeIndex = i
-			currentPos = cam.transform.origin
-			currentRot = cam.rotation_degrees
-			currentFov = cam.fov
-			elapsed = 0
-			moving = true
-	pass
+	_start_lerp_by_name(lerpName)
 
-func BeginLerpCutSegment():
+func BeginLerpCutSegment() -> void:
 	PanSound()
 	activeSocket = "dealer cut shotgun"
-	for i in range(socketArray.size()):
-		if (activeSocket == socketArray[i].socketName):
-			activeIndex = i
-			currentPos = cam.transform.origin
-			currentRot = cam.rotation_degrees
-			currentFov = cam.fov
-			elapsed = 0
-			moving = true
+	_start_lerp_by_name(activeSocket)
 
-func BeginLerpEnemy():
+func BeginLerpEnemy() -> void:
 	PanSound()
 	activeSocket = "enemy"
+	_start_lerp_by_name(activeSocket)
+
+func _start_lerp_by_name(socket_name: String) -> void:
 	for i in range(socketArray.size()):
-		if (activeSocket == socketArray[i].socketName):
-			activeIndex = i
-			currentPos = cam.transform.origin
-			currentRot = cam.rotation_degrees
-			currentFov = cam.fov
-			elapsed = 0
-			moving = true
+		if socket_name == socketArray[i].socketName:
+			_start_lerp(i)
+			return
+	moving = false
+	set_process(false)
+
+func _start_lerp(index: int) -> void:
+	if cam == null or index < 0 or index >= socketArray.size():
+		moving = false
+		set_process(false)
+		return
+	activeIndex = index
+	if dur <= 0.0:
+		cam.transform.origin = socketArray[index].pos
+		cam.rotation_degrees = socketArray[index].rot
+		cam.fov = socketArray[index].fov
+		moving = false
+		set_process(false)
+		return
+	currentPos = cam.transform.origin
+	currentRot = cam.rotation_degrees
+	currentFov = cam.fov
+	elapsed = 0.0
+	moving = true
+	set_process(true)
 
 func PanSound():
 	var pitch = randf_range(.5, 1)
@@ -82,15 +84,28 @@ func SavePrevious():
 	rot_previous = cam.rotation_degrees
 	pos_previous = cam.transform.origin
 
-func LerpMovement():
-	if (moving):
-		elapsed += get_process_delta_time()
-		var c = clampf(elapsed / dur, 0.0, 1.0)
-		c = ease(c, 0.2)
-		var pos = lerp(currentPos, socketArray[activeIndex].pos, c)
-		var rot = lerp(currentRot, socketArray[activeIndex].rot, c)
-		var fov = lerp(currentFov, socketArray[activeIndex].fov, c)
-		cam.fov = fov
-		cam.transform.origin = pos
-		cam.rotation_degrees = rot
-		pass
+func LerpMovement(delta: float) -> void:
+	if not moving or cam == null or activeIndex < 0 or activeIndex >= socketArray.size():
+		moving = false
+		set_process(false)
+		return
+
+	if dur <= 0.0:
+		cam.transform.origin = socketArray[activeIndex].pos
+		cam.rotation_degrees = socketArray[activeIndex].rot
+		cam.fov = socketArray[activeIndex].fov
+		moving = false
+		set_process(false)
+		return
+
+	elapsed += delta
+	var progress := clampf(elapsed / dur, 0.0, 1.0)
+	var eased_progress := ease(progress, 0.2)
+	var socket := socketArray[activeIndex]
+	cam.fov = lerpf(currentFov, socket.fov, eased_progress)
+	cam.transform.origin = currentPos.lerp(socket.pos, eased_progress)
+	cam.rotation_degrees = currentRot.lerp(socket.rot, eased_progress)
+
+	if progress >= 1.0:
+		moving = false
+		set_process(false)

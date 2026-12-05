@@ -16,6 +16,7 @@ var changed = false
 func _ready():
 	speaker = get_parent().get_child(1)
 	ui = get_parent()
+	set_process(false)
 
 func Fire():
 	if (!changed): speaker.pitch_scale = randf_range(.95, 1)
@@ -24,6 +25,7 @@ func Fire():
 	orig_y = ui.scale.y
 	elapsed = 0
 	moving = true
+	set_process(true)
 	ui.visible = true
 
 func _process(delta):
@@ -31,6 +33,11 @@ func _process(delta):
 
 func Lerp():
 	if (moving):
+		if duration <= 0.0:
+			ui.scale = Vector2(orig_x, orig_y)
+			moving = false
+			set_process(false)
+			return
 		elapsed += get_process_delta_time()
 		var c = clampf(elapsed / duration, 0.0, 1.0)
 		c = ease(c, 0.4)
@@ -38,3 +45,6 @@ func Lerp():
 		var temp_y = lerpf(max_y, orig_y, c)
 		ui.scale.x = temp_x
 		ui.scale.y = temp_y
+		if c >= 1.0:
+			moving = false
+			set_process(false)
