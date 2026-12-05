@@ -1,0 +1,77 @@
+name: Android performance APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-performance]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: macos-13
+    timeout-minutes: 90
+    env:
+      GODOT_VERSION: "4.3"
+      APK_NAME: "Buckshot-Android-${{ github.sha }}.apk"
+
+    steps:
+      - name: Checkout source with LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Godot 4.3 and Android templates
+        run: |
+          set -euxo pipefail
+          mkdir -p tools/godot
+          cd tools/godot
+          curl -L -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip
+          mv Godot.app/Contents/MacOS/Godot Godot
+          chmod +x Godot
+          cd -
+          TEMPLATES_DIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TEMPLATES_DIR"
+          curl -L -o templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz -d templates_unpacked
+          cp -R templates_unpacked/templates/* "$TEMPLATES_DIR/"
+
+      - name: Verify source LFS files
+        run: |
+          set -euxo pipefail
+          git lfs pull
+          git lfs fsck
+          python3 - <<'PY'
+          from pathlib import Path
+          roots = (Path("scenes"), Path("models"), Path("instances"), Path("main player"))
+          pointers = []
+          for root in roots:
+              for path in root.rglob("*.tscn"):
+                  if path.read_bytes().startswith(b"version https://git-lfs.github.com/spec/v1"):
+                      pointers.append(str(path))
+          if pointers:
+              raise SystemExit("Unhydrated LFS scenes: " + ", ".join(pointers))
+          PY
+
+      - name: Import and validate project
+        run: tools/godot/Godot --headless --editor --path . --quit
+
+      - name: Export Android debug APK
+        run: |
+          set -euxo pipefail
+          tools/godot/Godot --headless --verbose --path . --export-debug Android "$APK_NAME"
+          test -s "$APK_NAME"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ github.sha }}
+          path: ${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 14
